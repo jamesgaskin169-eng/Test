@@ -1,0 +1,439 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Webhook Studio</title>
+<style>
+* { box-sizing:border-box; }
+body {
+  margin:0;
+  background:#0c0d12;
+  color:#f4f4f5;
+  font-family:Inter,Arial,sans-serif;
+}
+button,input,textarea { font:inherit; }
+button { cursor:pointer; }
+.app { display:flex; min-height:100vh; }
+.sidebar {
+  width:240px;
+  background:#111218;
+  border-right:1px solid #252630;
+  padding:25px 16px;
+  flex-shrink:0;
+}
+.logo { font-size:21px;font-weight:800;margin:5px 10px 35px; }
+.logo span { color:#818cf8; }
+.nav {
+  padding:12px;
+  margin-bottom:7px;
+  border-radius:9px;
+  color:#999ba9;
+  cursor:pointer;
+}
+.nav.active,.nav:hover {
+  background:#252638;color:white;
+}
+.main { flex:1;padding:35px;max-width:1200px; }
+h1 { margin:0 0 8px;font-size:29px; }
+.subtitle { color:#9293a1;margin-bottom:30px; }
+.card {
+  background:#15161e;
+  border:1px solid #292a36;
+  border-radius:13px;
+  padding:22px;
+  margin-bottom:20px;
+}
+.card h2 { font-size:17px;margin:0 0 18px; }
+label {
+  display:block;
+  color:#a8a9b5;
+  font-size:13px;
+  margin-bottom:8px;
+}
+input,textarea {
+  width:100%;
+  padding:12px;
+  border:1px solid #30313d;
+  border-radius:8px;
+  background:#0e0f15;
+  color:white;
+  outline:none;
+  margin-bottom:15px;
+}
+input:focus,textarea:focus { border-color:#818cf8; }
+textarea { resize:vertical;min-height:90px; }
+.btn {
+  border:0;
+  border-radius:8px;
+  padding:11px 16px;
+  background:#6366f1;
+  color:white;
+  font-weight:600;
+}
+.btn:hover { background:#4f52d9; }
+.btn.secondary { background:#292a36; }
+.btn.danger { background:#a33c4c; }
+.btn.small { padding:7px 11px;font-size:12px; }
+.status {
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  font-size:12px;
+  color:#aaa;
+}
+.dot {
+  width:8px;height:8px;border-radius:50%;
+  background:#ef6464;
+}
+.dot.on { background:#4ade80; }
+.stats {
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:15px;
+  margin-bottom:20px;
+}
+.stat {
+  background:#15161e;
+  border:1px solid #292a36;
+  border-radius:12px;
+  padding:19px;
+}
+.stat strong { display:block;font-size:25px;margin-top:10px; }
+.stat span { color:#999;font-size:12px; }
+.command {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  border-top:1px solid #292a36;
+  padding:16px 0;
+}
+.command:first-child { border-top:0; }
+.command-name { font-weight:700;color:#a5b4fc; }
+.command-response { color:#999;font-size:13px;margin-top:6px; }
+.actions { display:flex;gap:7px;flex-shrink:0; }
+.empty { color:#888;text-align:center;padding:30px; }
+.message {
+  padding:12px;
+  border-radius:8px;
+  background:#20212c;
+  margin-top:12px;
+  font-size:13px;
+  display:none;
+}
+.message.show { display:block; }
+.success { color:#4ade80; }
+.error { color:#fb7185; }
+.hidden { display:none; }
+@media(max-width:700px) {
+  .sidebar { width:65px;padding:15px 8px; }
+  .logo { font-size:0;margin:5px; }
+  .logo span { font-size:22px; }
+  .nav { font-size:0;text-align:center; }
+  .main { padding:20px 12px; }
+  .stats { grid-template-columns:1fr; }
+  .command { align-items:flex-start;flex-direction:column; }
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <aside class="sidebar">
+    <div class="logo">Webhook <span>Studio</span></div>
+    <div class="nav active">▦ Dashboard</div>
+    <div class="nav">⌘ Commands</div>
+    <div class="nav">⚙ Settings</div>
+  </aside>
+
+  <main class="main">
+    <h1>Dashboard</h1>
+    <p class="subtitle">Manage your Discord webhook and custom commands.</p>
+
+    <div class="stats">
+      <div class="stat">
+        <span>Total Commands</span>
+        <strong id="total">0</strong>
+      </div>
+      <div class="stat">
+        <span>Webhook Status</span>
+        <strong id="connection">Offline</strong>
+      </div>
+      <div class="stat">
+        <span>Messages Sent</span>
+        <strong id="sent">0</strong>
+      </div>
+    </div>
+
+    <section class="card">
+      <h2>Discord Webhook Connection</h2>
+      <label for="webhook">Webhook URL</label>
+      <input id="webhook" type="password"
+        placeholder="https://discord.com/api/webhooks/...">
+      <button class="btn" onclick="connectWebhook()">Connect Webhook</button>
+      <button class="btn secondary" onclick="disconnectWebhook()">Disconnect</button>
+      <div class="status" style="margin-top:15px">
+        <span class="dot" id="dot"></span>
+        <span id="status">Not connected</span>
+      </div>
+      <div class="message" id="connectionMessage"></div>
+    </section>
+
+    <section class="card">
+      <h2 id="formTitle">Create a Custom Command</h2>
+      <label for="commandName">Command name</label>
+      <input id="commandName" placeholder="hello">
+
+      <label for="response">Response message</label>
+      <textarea id="response" placeholder="Hello! Welcome to our Discord server."></textarea>
+
+      <label for="color">Embed colour</label>
+      <input id="color" type="color" value="#6366f1">
+
+      <button class="btn" onclick="saveCommand()" id="saveButton">
+        + Create Command
+      </button>
+      <button class="btn secondary hidden" onclick="cancelEdit()" id="cancelButton">
+        Cancel
+      </button>
+      <div class="message" id="formMessage"></div>
+    </section>
+
+    <section class="card">
+      <h2>Your Custom Commands</h2>
+      <div id="commands">
+        <div class="empty">No commands created yet.</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Try a Command</h2>
+      <label for="runCommand">Enter a command</label>
+      <input id="runCommand" placeholder="hello">
+      <button class="btn" onclick="runCommand()">Run Command</button>
+      <div class="message" id="runMessage"></div>
+    </section>
+  </main>
+</div>
+
+<script>
+let commands = JSON.parse(
+  localStorage.getItem("webhookCommands") || "[]"
+);
+
+let webhookURL = "";
+let editingIndex = -1;
+let sentCount = 0;
+
+function updateStats() {
+  document.getElementById("total").textContent = commands.length;
+  document.getElementById("sent").textContent = sentCount;
+}
+
+function showMessage(id,text,type="success") {
+  const el = document.getElementById(id);
+  el.textContent = text;
+  el.className = "message show " + type;
+}
+
+function saveData() {
+  localStorage.setItem("webhookCommands",JSON.stringify(commands));
+  updateStats();
+  renderCommands();
+}
+
+async function connectWebhook() {
+  const url = document.getElementById("webhook").value.trim();
+
+  if (!/^https:\/\/(discord\.com|discordapp\.com)\/api\/webhooks\/\d+\/[^/]+\/?$/.test(url)) {
+    showMessage("connectionMessage","Please enter a valid Discord webhook URL.","error");
+    return;
+  }
+
+  webhookURL = url;
+
+  try {
+    const response = await fetch(webhookURL + "?wait=true", {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({content:"Webhook Studio connected successfully!"})
+    });
+
+    if (!response.ok) throw new Error("Discord returned HTTP " + response.status);
+
+    document.getElementById("connection").textContent = "Online";
+    document.getElementById("dot").classList.add("on");
+    document.getElementById("status").textContent = "Connected successfully";
+    showMessage("connectionMessage","Successfully connected to Discord!");
+    sentCount++;
+    updateStats();
+
+  } catch(error) {
+    webhookURL = "";
+    document.getElementById("connection").textContent = "Offline";
+    document.getElementById("dot").classList.remove("on");
+    document.getElementById("status").textContent = "Connection failed";
+    showMessage("connectionMessage",
+      "Could not connect. Check the URL and browser console. " + error.message,
+      "error");
+  }
+}
+
+function disconnectWebhook() {
+  webhookURL = "";
+  document.getElementById("webhook").value = "";
+  document.getElementById("connection").textContent = "Offline";
+  document.getElementById("dot").classList.remove("on");
+  document.getElementById("status").textContent = "Not connected";
+  showMessage("connectionMessage","Webhook disconnected.");
+}
+
+function saveCommand() {
+  const name = document.getElementById("commandName").value
+    .trim().replace(/^!+/,"").toLowerCase();
+  const response = document.getElementById("response").value.trim();
+  const color = document.getElementById("color").value;
+
+  if (!/^[a-z0-9_-]{1,32}$/.test(name)) {
+    showMessage("formMessage","Use 1-32 letters, numbers, underscores or hyphens.","error");
+    return;
+  }
+
+  if (!response) {
+    showMessage("formMessage","Please enter a response.","error");
+    return;
+  }
+
+  const duplicate = commands.some((c,i) =>
+    c.name === name && i !== editingIndex
+  );
+
+  if (duplicate) {
+    showMessage("formMessage","That command already exists.","error");
+    return;
+  }
+
+  const command = {name,response,color};
+
+  if (editingIndex >= 0) {
+    commands[editingIndex] = command;
+  } else {
+    commands.push(command);
+  }
+
+  saveData();
+  cancelEdit();
+  showMessage("formMessage","Command saved successfully!");
+}
+
+function editCommand(index) {
+  const c = commands[index];
+  editingIndex = index;
+
+  document.getElementById("commandName").value = c.name;
+  document.getElementById("response").value = c.response;
+  document.getElementById("color").value = c.color;
+  document.getElementById("formTitle").textContent = "Edit Command";
+  document.getElementById("saveButton").textContent = "Save Changes";
+  document.getElementById("cancelButton").classList.remove("hidden");
+
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function cancelEdit() {
+  editingIndex = -1;
+  document.getElementById("commandName").value = "";
+  document.getElementById("response").value = "";
+  document.getElementById("formTitle").textContent = "Create a Custom Command";
+  document.getElementById("saveButton").textContent = "+ Create Command";
+  document.getElementById("cancelButton").classList.add("hidden");
+}
+
+function deleteCommand(index) {
+  if (!confirm("Delete this command?")) return;
+  commands.splice(index,1);
+  saveData();
+  cancelEdit();
+}
+
+function renderCommands() {
+  const container = document.getElementById("commands");
+
+  if (!commands.length) {
+    container.innerHTML = '<div class="empty">No commands created yet.</div>';
+    return;
+  }
+
+  container.innerHTML = commands.map((c,i) => `
+    <div class="command">
+      <div>
+        <div class="command-name">!${escapeHTML(c.name)}</div>
+        <div class="command-response">${escapeHTML(c.response)}</div>
+      </div>
+      <div class="actions">
+        <button class="btn small secondary" onclick="editCommand(${i})">Edit</button>
+        <button class="btn small danger" onclick="deleteCommand(${i})">Delete</button>
+      </div>
+    </div>
+  `).join("");
+}
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",
+    '"':"&quot;","'":"&#39;"
+  })[char]);
+}
+
+async function sendToDiscord(command) {
+  if (!webhookURL) {
+    throw new Error("Connect your webhook first.");
+  }
+
+  const response = await fetch(webhookURL + "?wait=true", {
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({
+      embeds:[{
+        title:"!" + command.name,
+        description:command.response,
+        color:parseInt(command.color.replace("#",""),16),
+        footer:{text:"Sent using Webhook Studio"}
+      }]
+    })
+  });
+
+  if (!response.ok) {
+    throw new Error("Discord rejected the message (HTTP " + response.status + ").");
+  }
+
+  sentCount++;
+  updateStats();
+}
+
+async function runCommand() {
+  const name = document.getElementById("runCommand").value
+    .trim().replace(/^!+/,"").toLowerCase();
+
+  const command = commands.find(c => c.name === name);
+
+  if (!command) {
+    showMessage("runMessage","Command not found.","error");
+    return;
+  }
+
+  try {
+    await sendToDiscord(command);
+    showMessage("runMessage","Command sent successfully to Discord!");
+  } catch(error) {
+    showMessage("runMessage",error.message,"error");
+  }
+}
+
+renderCommands();
+updateStats();
+</script>
+</body>
+</html>
